@@ -1,0 +1,6 @@
+import { getStore } from "@netlify/blobs";
+const store=getStore("jiang-lailai-consent");
+const headers={"content-type":"application/json;charset=utf-8","access-control-allow-origin":"*"};
+const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
+const valid=c=>typeof c==="string"&&/^[A-Z0-9]{6,16}$/.test(c);
+export default async request=>{const u=new URL(request.url),code=(u.searchParams.get("code")||"").toUpperCase();if(!valid(code))return json({error:"invalid_code"},400);if(request.method==="GET"){const s=await store.get(`${code}/status`,{type:"json"});if(!s)return json({state:"waiting"});const a=s.audioKey?await store.get(s.audioKey,{type:"text"}):null;return json({...s,audioData:a||null})}if(request.method==="POST"){let b;try{b=await request.json()}catch{return json({error:"invalid_json"},400)}if(b.accepted!==true&&b.accepted!==false)return json({error:"invalid_consent"},400);const key=b.accepted&&typeof b.audioData==="string"&&b.audioData.startsWith("data:audio/")?`${code}/audio`:null;if(key)await store.set(key,b.audioData);await store.setJSON(`${code}/status`,{accepted:b.accepted,transcript:b.transcript||"",createdAt:new Date().toISOString(),audioKey:key});return json({ok:true})}return json({error:"method_not_allowed"},405)};
